@@ -101,6 +101,16 @@ jobs:
           print(d['output'])
           PY
 
+      - name: Stage stock vendor_boot DTB for the firmware preflight
+        working-directory: UniXNU
+        run: |
+          set -e
+          OUT=$(cat /tmp/outdir.txt)
+          echo "OUT=$OUT"
+          mkdir -p "$OUT/tree/build/uke"
+          curl -fL --retry 3 -o "$OUT/tree/build/uke/uke.dtb" https://github.com/Xy1Go/UniXNU-muyu/releases/download/phase2-payload-51898025536/vendor_boot.dtb
+          ls -l "$OUT/tree/build/uke/uke.dtb"
+
       - name: Build firmware (EDK2)
         working-directory: UniXNU
         run: |
