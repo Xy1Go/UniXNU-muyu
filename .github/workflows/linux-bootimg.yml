@@ -1,0 +1,123 @@
+name: linux-bootimg
+
+# Linux-only attempt: build the muyu macOS UEFI firmware volume (EDK2) from the
+# existing phase-2 payload's sibling sources and pack an Android boot.img with
+# unixnu bootimg. The kernel/payload is the already-successful arm64 artifact
+# (kernel run 51898025536) uploaded as a release asset in this fork.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootimg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout device repository
+        uses: actions/checkout@v4
+        with:
+          path: device
+
+      - name: Checkout UniXNU core
+        uses: actions/checkout@v4
+        with:
+          repository: TongHuaQWQ/UniXNU
+          ref: macos
+          path: UniXNU
+
+      - name: Checkout uefi-uke
+        uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/uefi-uke
+          path: uefi-uke
+          submodules: recursive
+
+      - name: Checkout SM7675 SoC layer
+        run: |
+          set -e
+          python3 - <<'PY' > /tmp/sm7675.txt
+          import tomllib
+          d = tomllib.load(open('device/feeds.toml','rb'))
+          s = next(x for x in d['source'] if x['name']=='sm7675')
+          print(s['git'])
+          print(s['commit'])
+          PY
+          url=$(sed -n 1p /tmp/sm7675.txt)
+          sha=$(sed -n 2p /tmp/sm7675.txt)
+          git init -q UniXNU-sm7675-common
+          git -C UniXNU-sm7675-common remote add origin "$url"
+          git -C UniXNU-sm7675-common fetch -q --depth 1 origin "$sha" || git -C UniXNU-sm7675-common fetch -q origin
+          git -C UniXNU-sm7675-common checkout -q "$sha"
+          git -C UniXNU-sm7675-common log -1 --oneline
+
+      - name: Install Linux tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm mtools device-tree-compiler build-essential uuid-dev acpica-tools python3 git curl
+          clang --version | head -1
+          for t in llvm-objcopy llvm-nm fdtget fdtput dtc; do
+            echo "$t: $(command -v $t || echo MISSING)"
+          done
+          if ! command -v llvm-objcopy >/dev/null; then
+            for v in 20 19 18 17; do
+              if [ -x /usr/lib/llvm-$v/bin/llvm-objcopy ]; then
+                sudo ln -sf /usr/lib/llvm-$v/bin/llvm-objcopy /usr/local/bin/llvm-objcopy
+                sudo ln -sf /usr/lib/llvm-$v/bin/llvm-nm /usr/local/bin/llvm-nm
+                break
+              fi
+            done
+          fi
+          command -v llvm-objcopy
+          command -v llvm-nm
+
+      - name: Download phase-2 payload
+        run: |
+          curl -fL --retry 3 -o payload.img https://github.com/Xy1Go/UniXNU-muyu/releases/download/phase2-payload-51898025536/payload.img
+          sha256sum payload.img
+          ls -l payload.img
+          echo "834b507fc2db5326985f705b9fcb56ace31005ae9c735d1d860fcd0749b26de2  payload.img" | sha256sum -c -
+
+      - name: Configure, fetch, tree
+        working-directory: UniXNU
+        run: |
+          set -x
+          ./unixnu defconfig muyu-macos_defconfig -D ../device
+          ./unixnu fetch -D ../device
+          ./unixnu ipsw fetch -D ../device
+          ./unixnu tree -D ../device
+          ./unixnu status --json -D ../device > /tmp/status.json
+          python3 - <<'PY' | tee /tmp/outdir.txt
+          import json
+          d=json.load(open('/tmp/status.json'))
+          print(d['output'])
+          PY
+
+      - name: Build firmware (EDK2)
+        working-directory: UniXNU
+        run: |
+          set -x
+          ./unixnu build firmware -D ../device --uefi ../uefi-uke
+          find out -name '*.fd' -ls
+
+      - name: Compile device tree and pack boot image
+        working-directory: UniXNU
+        run: |
+          set -e
+          OUT=$(cat /tmp/outdir.txt)
+          echo "OUT=$OUT"
+          dtc -I dts -O dtb -o /tmp/hardware.dtb -i ../UniXNU-sm7675-common/dts ../device/dts/muyu.dts
+          ls -l /tmp/hardware.dtb
+          ./unixnu bootimg -D ../device --uefi ../uefi-uke --dtb /tmp/hardware.dtb --ramdisk ../payload.img -o boot.img
+          ls -l boot.img
+          sha256sum boot.img
+
+      - name: Upload boot image
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-bootimg
+          path: |
+            UniXNU/boot.img
+            UniXNU/out/*/*/*/device-tree/hardware.dtb
+          if-no-files-found: warn
