@@ -118,15 +118,14 @@ jobs:
           ls -l /tmp/SILICIUM_UEFI.fd
           echo "0d0fba4a8b26f5bb36905ca7222d5f8146fc067774ede79cd79867f583ccfbe6  /tmp/SILICIUM_UEFI.fd" | sha256sum -c -
 
-      - name: Compile device tree and pack boot image
+      - name: Pack boot image from muyu UEFI FD, stock vendor DTB and macOS payload
         working-directory: UniXNU
         run: |
           set -e
           OUT=$(cat /tmp/outdir.txt)
-          echo "OUT=$OUT"
-          dtc -I dts -O dtb -o /tmp/hardware.dtb -i ../UniXNU-sm7675-common/dts ../device/dts/muyu.dts
-          ls -l /tmp/hardware.dtb
-          ./unixnu bootimg -D ../device --uefi ../uefi-uke --fd /tmp/SILICIUM_UEFI.fd --dtb /tmp/hardware.dtb --ramdisk ../payload.img -o boot.img
+          DTB="$OUT/tree/build/uke/uke.dtb"
+          ls -l "$DTB" ../payload.img /tmp/SILICIUM_UEFI.fd
+          ./unixnu bootimg -D ../device --uefi ../uefi-uke --fd /tmp/SILICIUM_UEFI.fd --dtb "$DTB" --ramdisk ../payload.img -o boot.img
           ls -l boot.img
           sha256sum boot.img
 
@@ -136,5 +135,4 @@ jobs:
           name: linux-bootimg
           path: |
             UniXNU/boot.img
-            UniXNU/out/*/*/*/device-tree/hardware.dtb
           if-no-files-found: warn
