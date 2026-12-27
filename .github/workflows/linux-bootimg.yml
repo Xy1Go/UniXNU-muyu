@@ -85,6 +85,26 @@ jobs:
           sha256sum payload.img
           ls -l payload.img
           echo "834b507fc2db5326985f705b9fcb56ace31005ae9c735d1d860fcd0749b26de2  payload.img" | sha256sum -c -
+      - name: Build FAT16 payload with plain kernel.macho (Echo-core DarwinBoot has no lzma reader)
+        run: |
+          set -e
+          rm -rf /tmp/pf && mkdir -p /tmp/pf
+          mcopy -i payload.img -s -Q ::/EFI /tmp/pf/
+          ls -lR /tmp/pf/EFI | head -30
+          python3 - <<'PY'
+          import lzma, pathlib, hashlib
+          p = pathlib.Path('/tmp/pf/EFI/UniXNU/Payloads/kernel.macho.lzma')
+          d = lzma.decompress(p.read_bytes(), format=lzma.FORMAT_ALONE)
+          print('kernel.macho', len(d), hashlib.sha256(d).hexdigest())
+          (p.parent / 'kernel.macho').write_bytes(d)
+          p.unlink()
+          PY
+          ls -l /tmp/pf/EFI/UniXNU/Payloads
+          mformat -C -T 307200 -h 64 -s 32 -v M5UESP -N 53484e47 -i payload16.img ::
+          minfo -i payload16.img :: | head -20
+          mcopy -i payload16.img -s -Q -m /tmp/pf/EFI ::
+          ls -l payload16.img
+          sha256sum payload16.img
 
       - name: Configure, fetch, tree
         working-directory: UniXNU
@@ -124,8 +144,8 @@ jobs:
           set -e
           OUT=$(cat /tmp/outdir.txt)
           DTB="$OUT/tree/build/uke/uke.dtb"
-          ls -l "$DTB" ../payload.img /tmp/SILICIUM_UEFI.fd
-          ./unixnu bootimg -D ../device --uefi ../uefi-uke --fd /tmp/SILICIUM_UEFI.fd --dtb "$DTB" --ramdisk ../payload.img -o boot.img
+          ls -l "$DTB" ../payload16.img /tmp/SILICIUM_UEFI.fd
+          ./unixnu bootimg -D ../device --uefi ../uefi-uke --fd /tmp/SILICIUM_UEFI.fd --dtb "$DTB" --ramdisk ../payload16.img -o boot.img
           ls -l boot.img
           sha256sum boot.img
 
