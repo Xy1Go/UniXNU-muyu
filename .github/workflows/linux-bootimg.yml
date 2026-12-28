@@ -134,12 +134,12 @@ jobs:
           curl -fL --retry 3 -o "$OUT/tree/build/uke/uke.dtb" https://github.com/Xy1Go/UniXNU-muyu/releases/download/phase2-payload-51898025536/vendor_boot.dtb
           ls -l "$OUT/tree/build/uke/uke.dtb"
 
-      - name: Download muyu UEFI FD (macOS xnu FV-config firmware build with relaxed validation, run 51983975508)
+      - name: Download muyu UEFI FD (macOS xnu FV-config firmware + payload-probe notice, run 52289777475)
         run: |
           set -e
           curl -fL --retry 3 -o /tmp/SILICIUM_UEFI.fd https://github.com/Xy1Go/UniXNU-muyu/releases/download/phase2-payload-51898025536/SILICIUM_UEFI.fd
           ls -l /tmp/SILICIUM_UEFI.fd
-          echo "8a4f35017a086c2b727efd5b0bb26a2939f015685cb147556c4a65558e6f4b3a  /tmp/SILICIUM_UEFI.fd" | sha256sum -c -
+          echo "d9558f73e4e9b4e2dc00ff019ac7c07f46101c71a5da5b70e41a14785d2d9f3a  /tmp/SILICIUM_UEFI.fd" | sha256sum -c -
 
       - name: Pack boot image from muyu UEFI FD, stock vendor DTB and macOS payload
         working-directory: UniXNU
