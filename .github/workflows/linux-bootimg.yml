@@ -174,10 +174,11 @@ jobs:
           ls -l /tmp/edk2/BaseTools/Source/C/bin/ || true
           find /tmp/edk2 -name 'TianoCompress*' | head -20 || true
           ls -l /tmp/edk2/BaseTools/Source/C/bin/TianoCompress
-          curl -fsSL -o /tmp/ramdisk.py https://raw.githubusercontent.com/Echo76945/UniXNU/5fb27f3eece0512210eecfea18c551600db8e5b3/scripts/unixnu/ramdisk.py
+          mkdir -p /tmp/rx/scripts/unixnu
+          curl -fsSL -o /tmp/rx/scripts/unixnu/ramdisk.py https://raw.githubusercontent.com/Echo76945/UniXNU/5fb27f3eece0512210eecfea18c551600db8e5b3/scripts/unixnu/ramdisk.py
           python3 - <<'PY'
           import sys
-          sys.path.insert(0, '/tmp')
+          sys.path.insert(0, '/tmp/rx/scripts/unixnu')
           import ramdisk
           ramdisk.encode('payload16.img', 'payload16.chunks', '/tmp/edk2')
           print('encoded payload16.chunks')
