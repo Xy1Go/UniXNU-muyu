@@ -167,7 +167,7 @@ jobs:
           set -e
           set +e
           git clone -q --depth 1 https://github.com/tianocore/edk2 /tmp/edk2
-          make -C /tmp/edk2/BaseTools/Source/C -j4 > /tmp/tiano-build.log 2>&1
+          make -C /tmp/edk2/BaseTools/Source/C TianoCompress -j4 > /tmp/tiano-build.log 2>&1
           echo make-exit=$?
           tail -120 /tmp/tiano-build.log
           set -e
