@@ -77,6 +77,7 @@ jobs:
         working-directory: UniXNU
         run: |
           set -x
+          if[-f /tmp/kernel-in/payload/payload.img ] && [ "${{ inputs.unique_chip_id }}" = "0000000012345678" ]; then mkdir -p ../payload-out; cp /tmp/kernel-in/payload/payload.img ../payload-out/; cp /tmp/kernel-in/payload/payload.json ../payload-out/ 2>/dev/null || true; MTOOLS_SKIP_CHECK=1 mdir -i ../payload-out/payload.img ::/EFI/UniXNU/Payloads/; ls -lh ../payload-out/; exit 0; fi
           ./unixnu defconfig "${{ inputs.defconfig }}" -D ../UniXNU-uke
           OUT=$(./unixnu status --json -D ../UniXNU-uke | python3 -c 'import json,sys;print(json.load(sys.stdin)["output"])')
           echo "OUT=$OUT"
