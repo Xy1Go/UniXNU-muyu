@@ -68,6 +68,8 @@ jobs:
           mkdir -p /tmp/kernel-in
           gh run download "${{ inputs.kernel_run_id }}" -R "${{ github.repository }}" \
             -n muyu-macos27-phase2 -D /tmp/kernel-in
+          ls -lhR /tmp/kernel-in
+          if [ ! -f /tmp/kernel-in/kernel.macho ] && [ -f /tmp/kernel-in/payload/kernel.macho.lzma ]; then python3 -c "import lzma;open('/tmp/kernel-in/kernel.macho','wb').write(lzma.decompress(open('/tmp/kernel-in/payload/kernel.macho.lzma','rb').read()))"; fi
           ls -lh /tmp/kernel-in/kernel.macho
           sha256sum /tmp/kernel-in/kernel.macho
 
@@ -103,4 +105,4 @@ jobs:
         with:
           name: muyu-macos27-phase2-payload
           path: payload-out/
-          retention-days: 14
+          retention-days: 14          
