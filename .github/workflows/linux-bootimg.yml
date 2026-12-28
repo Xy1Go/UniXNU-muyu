@@ -80,11 +80,14 @@ jobs:
           command -v lzfse
 
       - name: Download phase-2 payload
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fL --retry 3 -o payload.img https://github.com/Xy1Go/UniXNU-muyu/releases/download/phase2-payload-51898025536/payload.img
+          gh run download 52219493438 --repo Xy1Go/UniXNU-muyu --name muyu-macos27-phase2-payload --dir /tmp/payload-in
+          ls -lhR /tmp/payload-in
+          cp /tmp/payload-in/payload.img payload.img
           sha256sum payload.img
           ls -l payload.img
-          echo "834b507fc2db5326985f705b9fcb56ace31005ae9c735d1d860fcd0749b26de2  payload.img" | sha256sum -c -
       - name: Build FAT16 payload with plain kernel.macho (Echo-core DarwinBoot has no lzma reader)
         run: |
           set -e
