@@ -152,10 +152,45 @@ jobs:
           ls -l boot.img
           sha256sum boot.img
 
+      - name: Pack no-ramdisk boot image (vendor_boot payload flow)
+        working-directory: UniXNU
+        run: |
+          set -e
+          OUT=$(cat /tmp/outdir.txt)
+          DTB="$OUT/tree/build/uke/uke.dtb"
+          ./unixnu bootimg -D ../device --uefi ../uefi-uke --fd /tmp/SILICIUM_UEFI.fd --dtb "$DTB" --ramdisk none -o boot-noram.img
+          ls -l boot-noram.img
+          sha256sum boot-noram.img
+
+      - name: Encode payload as uefi-chunks and pack vendor_boot (payload in vendor_ramdisk)
+        run: |
+          set -e
+          git clone -q --depth 1 https://github.com/tianocore/edk2 /tmp/edk2
+          make -C /tmp/edk2/BaseTools/Source/C -j4 > /tmp/tiano-build.log 2>&1 || { tail -60 /tmp/tiano-build.log; exit 1; }
+          ls -l /tmp/edk2/BaseTools/Source/C/bin/TianoCompress
+          curl -fsSL -o /tmp/ramdisk.py https://raw.githubusercontent.com/Echo76945/UniXNU/5fb27f3eece0512210eecfea18c551600db8e5b3/scripts/unixnu/ramdisk.py
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0, '/tmp')
+          import ramdisk
+          ramdisk.encode('payload16.img', 'payload16.chunks', '/tmp/edk2')
+          print('encoded payload16.chunks')
+          PY
+          ls -l payload16.chunks
+          sha256sum payload16.chunks
+          curl -fsSL -o /tmp/patch-vendor-boot.py https://raw.githubusercontent.com/Xy1Go/UniXNU-muyu-1/muyu-ipados27/scripts/patch-vendor-boot.py
+          curl -fsSL -o vendor_boot_stock.img https://github.com/Xy1Go/UniXNU-muyu/releases/download/phase2-payload-51898025536/vendor_boot.img
+          sha256sum vendor_boot_stock.img
+          echo "cc2998844cfa6b9e6ca812333469ce27f90c98eb81934ad2e4072a93d3291f17  vendor_boot_stock.img" | sha256sum -c -
+          python3 /tmp/patch-vendor-boot.py --base vendor_boot_stock.img --payload payload16.chunks --output vendor_boot_macos.img
+          ls -l vendor_boot_macos.img
+          sha256sum vendor_boot_macos.img
       - name: Upload boot image
         uses: actions/upload-artifact@v4
         with:
           name: linux-bootimg
           path: |
             UniXNU/boot.img
+            UniXNU/boot-noram.img
+            vendor_boot_macos.img
           if-no-files-found: warn
