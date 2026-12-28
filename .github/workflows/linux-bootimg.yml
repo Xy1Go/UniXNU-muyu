@@ -165,11 +165,14 @@ jobs:
       - name: Encode payload as uefi-chunks and pack vendor_boot (payload in vendor_ramdisk)
         run: |
           set -e
+          set +e
           git clone -q --depth 1 https://github.com/tianocore/edk2 /tmp/edk2
-          make -C /tmp/edk2/BaseTools/Source/C -j4 > /tmp/tiano-build.log 2>&1; echo make-exit=$?
+          make -C /tmp/edk2/BaseTools/Source/C -j4 > /tmp/tiano-build.log 2>&1
+          echo make-exit=$?
+          tail -120 /tmp/tiano-build.log
+          set -e
           ls -l /tmp/edk2/BaseTools/Source/C/bin/ || true
           find /tmp/edk2 -name 'TianoCompress*' | head -20 || true
-          tail -30 /tmp/tiano-build.log
           ls -l /tmp/edk2/BaseTools/Source/C/bin/TianoCompress
           curl -fsSL -o /tmp/ramdisk.py https://raw.githubusercontent.com/Echo76945/UniXNU/5fb27f3eece0512210eecfea18c551600db8e5b3/scripts/unixnu/ramdisk.py
           python3 - <<'PY'
